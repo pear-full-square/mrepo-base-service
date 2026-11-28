@@ -44,7 +44,7 @@ export async function transition (exec, name, state, done, form = {}, from = nul
       const lines = parse(text)
       exec.log('debug', 'hooks', `Its ${name} hook: ${lines.length} ${lines.length === 1 ? 'line' : 'lines'}, each a request of its own.`)
       return exec.wait(async () => {
-        const ran = await runLines({ dir: exec.runtime.dir, uri: exec.runtime.uri, submit: exec.runtime.submit, answer: exec.runtime.answer, own: exec.runtime.own }, lines, '.')
+        const ran = await runLines({ dir: exec.runtime.dir, uri: exec.runtime.uri, submit: exec.runtime.submit, completedBy: exec.runtime.completedBy, own: exec.runtime.own }, lines, '.')
         return [`Ran its ${name} hook, ${ran.length} ${ran.length === 1 ? 'line' : 'lines'}:`, ...ran.map(r => r.line)].join('\n')
       })
     }
