@@ -4,7 +4,8 @@
 // transition's hooks first; and the protocol's config: each action at the
 // mrepo itself (`.`), in the states that allow it (the state machine:
 // booted -> initialised -> started, and back).
-import { hookOf, parse, runLines, next, latest, pathOf, SERVICE_STATE } from 'mrepo-base-request'
+import { hookOf, parse, runLines, SERVICE_STATE } from 'mrepo-base-request'
+import { next, latest, pathOf } from 'mycelium-topic-folder'
 
 // The value's type, the service package's (types/service-state.avsc).
 const TYPE = 'haiccing/base-package-service/service-state'
@@ -17,12 +18,13 @@ export async function stateOf (exec) {
   return rec.value
 }
 
-// The state moved: a record appended to its topic, after its latest; what
+// The state moved: a record appended to its topic, its offset from the
+// process's clock (after any before it); what
 // is said: what was done (done: initialised, started, stopped, shut down)
 // and the state the service is in now.
 export async function moveTo (exec, state, done) {
   const was = await latest(exec, SERVICE_STATE)
-  const rec = next(SERVICE_STATE, TYPE, { state }, was?.offset ?? null)
+  const rec = next(SERVICE_STATE, TYPE, { state })
   exec.put(pathOf(SERVICE_STATE, rec.offset), Buffer.from(JSON.stringify(rec) + '\n'))
   exec.log('verbose', 'moved', `Its state moved from ${was?.value?.state} to ${state}.`)
   return `The service is ${done}: its state is ${state}.`
