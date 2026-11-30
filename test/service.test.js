@@ -1,10 +1,12 @@
 // The service actions on a context written here: each moves the state; the
 // config says where and when each is allowed.
 import test from 'brittle'
-import { initialise, start, stop, shutdown, STATE, stateOf } from '../index.js'
+import { initialise, start, stop, shutdown, stateOf } from '../index.js'
+import { SERVICE_STATE, pathOf, latest } from 'mrepo-base-request'
 
 function context (state, hooks = {}) {
-  const files = { [STATE]: Buffer.from(JSON.stringify({ state })) }
+  // the state laid: its topic's first record
+  const files = { [pathOf(SERVICE_STATE, 1795312345678)]: Buffer.from(JSON.stringify({ topic: SERVICE_STATE, key: null, offset: 1795312345678, timestamp: '2026-11-30T00:00:00.000Z', headers: { valueType: 'haiccing/base-package-service/service-state' }, value: { state } })) }
   for (const [t, text] of Object.entries(hooks)) files[`/runtime/hooks/${t}.haicc`] = Buffer.from(text)
   const ran = []
   const jobs = []
@@ -36,6 +38,19 @@ test('the actions: the state moved, booted to started and back', async (t) => {
   t.is(await stop(exec), 'The service is stopped: its state is initialised.', 'stopped: back to initialised')
   t.is(await shutdown(exec), 'The service is shut down: its state is booted.', 'shut down: back to booted')
   t.alike(exec.ran, [], 'no hooks dropped in: none run')
+})
+
+test('the state a topic: each move a record appended after its latest, its value\'s type named; the latest the state now', async (t) => {
+  const exec = context('booted')
+  await initialise(exec)
+  await start(exec)
+  const names = (await exec.select(`${SERVICE_STATE}/*`)).map(([p]) => p).sort()
+  t.is(names.length, 3, 'the first laid, two moves: three records')
+  const records = await Promise.all(names.map(async p => JSON.parse((await exec.read(p)).toString())))
+  t.alike(records.map(r => r.value.state), ['booted', 'initialised', 'started'], 'in offset order')
+  t.ok(records[1].offset > records[0].offset && records[2].offset > records[1].offset, 'each after the one before')
+  t.alike(records.map(r => [r.topic, r.headers.valueType, names[records.indexOf(r)] === pathOf(SERVICE_STATE, r.offset)]), records.map(() => ['/runtime/service-state', 'haiccing/base-package-service/service-state', true]), 'each in its topic under its offset, its value\'s type named')
+  t.alike((await latest(exec, SERVICE_STATE)).value, { state: 'started' }, 'the latest: the state now')
 })
 
 test('the hooks: a transition with a hook file waits for its lines, then, resumed, moves the state; a line that failed fails it', async (t) => {

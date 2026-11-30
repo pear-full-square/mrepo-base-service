@@ -2,8 +2,13 @@
 
 The mrepo service protocol: the service state of an mrepo's external API, and the actions that move it.
 
-The state is in the runtime layer, `/runtime/service.json`: every mrepo
-has it (the boot mrepo, the root, the one exception). Each action is
+The state is in the runtime layer, a topic of records,
+`/runtime/service-state` (`mrepo-base-request`'s `SERVICE_STATE`), each
+record's value `{ state }`, of the service package's type
+(`haiccing/base-package-service/service-state`): its latest record the
+state now (`stateOf`), a move a record appended after it (`moveTo`);
+the first laid by the packages that bring a service. Every mrepo with a
+service has it (the boot mrepo, the root, the one exception). Each action is
 allowed only in the states its config names (another refused, `not
 now`); it runs the hooks of its transition, the lines of
 `/runtime/hooks/<transition>.haicc`, in its own execution, then moves
@@ -40,10 +45,10 @@ A line that fails fails the transition: the state stays.
 Each action says what was done and the state now: `The service is
 started: its state is started.`; a repeat: `The service was started
 already: nothing moved`, its hook run again where it has one. The state
-itself: `/runtime/service.json`.
+itself: the latest record of `/runtime/service-state`.
 `stop` answers `stopped` with the state `initialised`; `shutdown` answers
 `shut down` with the state `booted`.
 
 ## Tests
 
-- `brittle-bare test/*.test.js` (Bare installed): the actions on a context written for it.
+- `brittle-bare test/*.test.js` (Bare installed): the actions on a context written for it; the state a topic, each move a record.
