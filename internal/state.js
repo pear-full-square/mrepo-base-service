@@ -1,26 +1,30 @@
-// The service state, in the runtime layer (/runtime/service.json: { state }),
-// read and moved by the service actions, each firing its transition's
-// hooks first; and the protocol's config: each action at the mrepo itself
-// (`.`), in the states
-// that allow it (the state machine: booted -> initialised -> started, and
-// back).
-import * as json from 'mycelium-value-json'
-import { hookOf, parse, runLines } from 'mrepo-base-request'
+// The service state, in the runtime layer, a topic of records
+// (/runtime/service-state, SERVICE_STATE: each { state }, its latest the
+// state now), read and moved by the service actions, each firing its
+// transition's hooks first; and the protocol's config: each action at the
+// mrepo itself (`.`), in the states that allow it (the state machine:
+// booted -> initialised -> started, and back).
+import { hookOf, parse, runLines, next, latest, pathOf, SERVICE_STATE } from 'mrepo-base-request'
 
-export const STATE = '/runtime/service.json'
+// The value's type, the service package's (types/service-state.avsc).
+const TYPE = 'haiccing/base-package-service/service-state'
 
+// -> its latest record's value, { state }
 // log: none (one read; moveTo and transition say what was done)
 export async function stateOf (exec) {
-  return JSON.parse((await exec.read(STATE)).toString())
+  const rec = await latest(exec, SERVICE_STATE)
+  if (!rec) throw new Error(`no service state: no record in ${SERVICE_STATE}`)
+  return rec.value
 }
 
-// The state moved: what is said: what was done (done: initialised,
-// started, stopped, shut down) and the state the service is in now (the
-// state itself: /runtime/service.json).
+// The state moved: a record appended to its topic, after its latest; what
+// is said: what was done (done: initialised, started, stopped, shut down)
+// and the state the service is in now.
 export async function moveTo (exec, state, done) {
-  const was = await stateOf(exec)
-  exec.put(STATE, json.encode({ ...was, state }))
-  exec.log('verbose', 'moved', `Its state moved from ${was.state} to ${state}.`)
+  const was = await latest(exec, SERVICE_STATE)
+  const rec = next(SERVICE_STATE, TYPE, { state }, was?.offset ?? null)
+  exec.put(pathOf(SERVICE_STATE, rec.offset), Buffer.from(JSON.stringify(rec) + '\n'))
+  exec.log('verbose', 'moved', `Its state moved from ${was?.value?.state} to ${state}.`)
   return `The service is ${done}: its state is ${state}.`
 }
 
