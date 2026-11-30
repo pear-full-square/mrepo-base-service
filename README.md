@@ -23,7 +23,8 @@ The state is a topic of records, `/runtime/service-state`
 }`, of the service package's type
 (`haiccing/base-package-service/service-state`): its latest record the
 state now (`stateOf`), a move a record appended after it (`moveTo`,
-`next`); the first laid by the package that brings the service.
+`next`); the first laid by the package that defines the mrepo, the last
+of its list.
 
 `booted` → `initialise` → `initialised` → `start` → `started`; back with
 `stop` and `shutdown`.
