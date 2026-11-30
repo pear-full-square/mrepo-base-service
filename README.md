@@ -5,9 +5,8 @@ The mrepo service protocol: the service state of an mrepo's external API, and th
 The state is a topic of the runtime layer (below); the boot mrepo,
 the root, has none. Each action is
 allowed only in the states its config names (another refused, `not
-now`); it runs the hooks of its transition, the lines of its hook (the
-hooks topic's latest record, `/runtime/hooks`, `mrepo-base-request`'s
-`hookOf`), in its own execution, then moves
+now`); it runs its transition's hook (the hooks topic's latest
+record, `hookOf`), in its own execution, then moves
 the state. A hook that fails fails the transition. Stopped or shut
 down, the mrepo's runtime runs on: only a teardown stops it. Offered by
 `haiccing/base-package-service`.
