@@ -2,12 +2,14 @@
 // config says where and when each is allowed.
 import test from 'brittle'
 import { initialise, start, stop, shutdown, stateOf } from '../index.js'
-import { SERVICE_STATE, pathOf, latest } from 'mrepo-base-request'
+import { SERVICE_STATE, HOOKS, hooksRecord } from 'mrepo-base-request'
+import { pathOf, latest } from 'mycelium-topic-folder'
 
 function context (state, hooks = {}) {
   // the state laid: its topic's first record
   const files = { [pathOf(SERVICE_STATE, 1795312345678)]: Buffer.from(JSON.stringify({ topic: SERVICE_STATE, key: null, offset: 1795312345678, timestamp: '2026-11-30T00:00:00.000Z', headers: { valueType: 'haiccing/base-package-service/service-state' }, value: { state } })) }
-  for (const [t, text] of Object.entries(hooks)) files[`/runtime/hooks/${t}.haicc`] = Buffer.from(text)
+  // the hooks: one record, the document by transition
+  if (Object.keys(hooks).length) files[pathOf(HOOKS, 1795312345600)] = Buffer.from(JSON.stringify(hooksRecord(hooks, 1795312345600)))
   const ran = []
   const jobs = []
   return {
