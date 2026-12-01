@@ -33,12 +33,12 @@ export async function stateOf (exec) {
 // The state moved: a record appended to its topic, its offset from the
 // process's clock (after any before it); what
 // is said: what was done (done: initialised, started, stopped, shut down)
-// and the state the service is in now.
-export async function moveTo (exec, state, done) {
-  const was = await latestOf(exec)
+// and the state the service is in now. (was: the state it moved from, as
+// its caller read it: no second read)
+export function moveTo (exec, state, done, was) {
   const rec = next(SERVICE_STATE, TYPE, { state })
   exec.put(pathOf(SERVICE_STATE, rec.offset), Buffer.from(JSON.stringify(rec) + '\n'))
-  exec.log('verbose', 'moved', `Its state moved from ${was?.value?.state} to ${state}.`)
+  exec.log('verbose', 'moved', `Its state moved from ${was} to ${state}.`)
   return `The service is ${done}: its state is ${state}.`
 }
 
@@ -72,5 +72,5 @@ export async function transition (exec, name, state, done, form = {}, from = nul
     exec.log('warn', 'again', `A repeat: the service was ${was}, not ${from}; nothing moved.`)
     return `The service was ${was} already: nothing moved${resumed ? `, its ${name} hook run again` : ''}.`
   }
-  return moveTo(exec, state, done)
+  return moveTo(exec, state, done, was)
 }
