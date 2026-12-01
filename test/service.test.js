@@ -28,6 +28,13 @@ function context (state, hooks = {}) {
     step: async function (event, line, fn, level = 'verbose') { const r = await fn(); (this.entries ??= []).push({ level, event, line: typeof line === 'function' ? line(r) : line }); return r },
     put: (uri, bytes) => { files[uri] = Buffer.from(bytes) },
     select: async pattern => Object.keys(files).filter(p => p.startsWith(pattern.slice(0, -1))).map(p => [p, {}]),
+    // a URI read logically, as exec.xpath answers (its XPathRequest): a
+    // topic's records from the latest back, each its contents on content()
+    xpath: async uri => {
+      const topic = `/${uri.slice(0, -2)}`
+      const names = Object.keys(files).filter(p => p.startsWith(`${topic}/`)).sort().reverse()
+      return { metadata: () => ({ logical: { mode: 'logical' } }), take: async n => names.slice(0, n).map(p => ({ at: p, kind: 'file', content: async () => JSON.parse(files[p].toString()) })) }
+    },
     run: async (command, opts) => { if (command[0] === 'fail/now') throw new Error('refused'); ran.push([command.join(' '), opts]) }
   }
 }
@@ -81,3 +88,11 @@ test('idempotent: a transition repeated in the state it leads to (or past it) ru
   t.is((await stateOf(exec)).state, 'started', 'nothing moved')
 })
 
+
+test('the state read logically: its topic by its variant, the latest taken; no topic there refused, never read as a folder', async (t) => {
+  const exec = context('booted')
+  await initialise(exec)
+  t.is((await stateOf(exec)).state, 'initialised', 'the latest of its records, taken from the request')
+  const folder = { ...exec, xpath: async uri => ({ ...(await exec.xpath(uri)), metadata: () => ({ logical: { mode: 'physical' } }) }) }
+  await t.exception(stateOf(folder), /no service state: \/runtime\/service-state is no topic \(no variant there\)/, 'no variant: refused')
+})

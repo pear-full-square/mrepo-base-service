@@ -24,7 +24,11 @@ The state is a topic of records, `/runtime/service-state`
 (`haiccing/base-package-service/service-state`): its latest record the
 state now (`stateOf`), a move a record appended after it (`moveTo`,
 `next`); the first laid by the package that defines the mrepo, the last
-of its list.
+of its list. Read logically, through `exec.xpath`
+(`runtime/service-state/*`, `base-docs-xpath`, "XPath everywhere,
+logically"): a topic by its variant, its records from the latest back,
+the first taken; a position with no variant there is refused, never
+read as a folder (its earliest would be taken).
 
 `booted` → `initialise` → `initialised` → `start` → `started`; back with
 `stop` and `shutdown`.

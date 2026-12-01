@@ -5,15 +5,27 @@
 // mrepo itself (`.`), in the states that allow it (the state machine:
 // booted -> initialised -> started, and back).
 import { hookOf, parse, runLines, SERVICE_STATE } from 'mrepo-base-request'
-import { next, latest, pathOf } from 'mycelium-topic-folder'
+import { next, pathOf } from 'mycelium-topic-folder'
 
 // The value's type, the service package's (types/service-state.avsc).
 const TYPE = 'haiccing/base-package-service/service-state'
 
+// Its latest record, null where it has none: read logically (exec.xpath;
+// base-docs-xpath, "XPath everywhere, logically"): the topic by its
+// variant, its records from the latest back, the first taken. A position
+// that is no topic (no variant there) is refused, never read as a folder.
+// log: none (exec.xpath keeps its request in the XPath log)
+async function latestOf (exec) {
+  const x = await exec.xpath(`${SERVICE_STATE.slice(1)}/*`)
+  if (x.metadata().logical.mode !== 'logical') throw new Error(`no service state: ${SERVICE_STATE} is no topic (no variant there)`)
+  const [ref] = await x.take(1)
+  return ref ? ref.content() : null
+}
+
 // -> its latest record's value, { state }
 // log: none (one read; moveTo and transition say what was done)
 export async function stateOf (exec) {
-  const rec = await latest(exec, SERVICE_STATE)
+  const rec = await latestOf(exec)
   if (!rec) throw new Error(`no service state: no record in ${SERVICE_STATE}`)
   return rec.value
 }
@@ -23,7 +35,7 @@ export async function stateOf (exec) {
 // is said: what was done (done: initialised, started, stopped, shut down)
 // and the state the service is in now.
 export async function moveTo (exec, state, done) {
-  const was = await latest(exec, SERVICE_STATE)
+  const was = await latestOf(exec)
   const rec = next(SERVICE_STATE, TYPE, { state })
   exec.put(pathOf(SERVICE_STATE, rec.offset), Buffer.from(JSON.stringify(rec) + '\n'))
   exec.log('verbose', 'moved', `Its state moved from ${was?.value?.state} to ${state}.`)
