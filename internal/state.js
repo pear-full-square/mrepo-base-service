@@ -4,28 +4,28 @@
 // transition's hooks first; and the protocol's config: each action at the
 // mrepo itself (`.`), in the states that allow it (the state machine:
 // booted -> initialised -> started, and back).
-import { hookOf, parse, runLines, SERVICE_STATE } from 'mrepo-base-request'
+import { hookOf, parse, runLines, latestOf, SERVICE_STATE } from 'mrepo-base-request'
 import { next, pathOf } from 'mycelium-topic-folder'
 
 // The value's type, the service package's (types/service-state.avsc).
 const TYPE = 'haiccing/base-package-service/service-state'
 
-// Its latest record, null where it has none: read logically (exec.xpath;
-// base-docs-xpath, "XPath everywhere, logically"): the topic by its
-// variant, its records from the latest back, the first taken. A position
-// that is no topic (no variant there) is refused, never read as a folder.
+// Its latest record, null where it has none: read logically through
+// exec.xpath (mrepo-base-request's latestOf; base-docs-xpath, "XPath
+// everywhere, logically"); a position that is no topic (no variant there)
+// refused, never read as a folder, said as the service's own.
 // log: none (exec.xpath keeps its request in the XPath log)
-async function latestOf (exec) {
-  const x = await exec.xpath(`${SERVICE_STATE.slice(1)}/*`)
-  if (x.metadata().logical.mode !== 'logical') throw new Error(`no service state: ${SERVICE_STATE} is no topic (no variant there)`)
-  const [ref] = await x.take(1)
-  return ref ? ref.content() : null
+async function latestState (exec) {
+  try { return await latestOf(exec, SERVICE_STATE) } catch (err) {
+    if (/^no topic:/.test(err.message)) throw new Error(`no service state: ${SERVICE_STATE} is no topic (no variant there)`, { cause: err })
+    throw err
+  }
 }
 
 // -> its latest record's value, { state }
 // log: none (one read; moveTo and transition say what was done)
 export async function stateOf (exec) {
-  const rec = await latestOf(exec)
+  const rec = await latestState(exec)
   if (!rec) throw new Error(`no service state: no record in ${SERVICE_STATE}`)
   return rec.value
 }
